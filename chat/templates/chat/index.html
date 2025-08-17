@@ -1,0 +1,255 @@
+
+<!doctype html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Make It Posssible</title>
+
+  <!-- Tailwind (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Preferred font (optional) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg: #0b1220; }
+    body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial; }
+    /* subtle gradient background */
+    .app-bg { background: radial-gradient(40rem 40rem at 20% -20%, rgba(99,102,241,.25), transparent 60%), radial-gradient(40rem 40rem at 120% 20%, rgba(20,184,166,.2), transparent 60%), #0b1220; }
+    /* message bubble prose */
+    .prose-msg p { margin: .25rem 0; }
+    .prose-msg a { text-decoration: underline; }
+    /* typing dots */
+    .typing span { animation: blink 1.2s infinite both; }
+    .typing span:nth-child(2) { animation-delay: .15s }
+    .typing span:nth-child(3) { animation-delay: .3s }
+    @keyframes blink { 0%,80%,100% { opacity:.2 } 40% { opacity:1 } }
+  </style>
+</head>
+<body class="h-full antialiased text-slate-200 app-bg selection:bg-indigo-400/30 selection:text-white">
+  <div class="min-h-full py-8 px-3 sm:px-6">
+
+    <!-- Top bar -->
+    <header class="max-w-3xl mx-auto mb-6 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="h-9 w-9 rounded-2xl bg-indigo-500/90 grid place-items-center shadow-lg shadow-indigo-500/30">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 8h10M7 12h6m-8 8h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v7" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-semibold tracking-tight">Groq LLaMA-3 Chatbot</h1>
+          <p class="text-xs text-slate-400 -mt-0.5">SaaS-style interface • Powered by Groq</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="clearBtn" class="text-xs px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10">Clear chat</button>
+        <button id="modeBtn" class="text-xs px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10">Dark</button>
+      </div>
+    </header>
+
+    <!-- Chat card -->
+    <main class="max-w-3xl mx-auto">
+      <div class="rounded-3xl border border-white/10 bg-white/5 backdrop-blur-sm shadow-2xl">
+        <!-- Messages -->
+        <div id="messages" class="h-[60vh] overflow-y-auto p-4 sm:p-6 space-y-4 scroll-smooth">
+          <!-- Initial assistant message -->
+          <div class="flex items-start gap-3">
+            <div class="h-9 w-9 rounded-full bg-indigo-500/90 grid place-items-center shrink-0">
+              <span class="font-semibold">A</span>
+            </div>
+            <div class="max-w-[85%] sm:max-w-[75%]">
+              <div class="rounded-2xl rounded-tl-none bg-white/10 border border-white/10 p-3 sm:p-4">
+                <div class="prose-msg text-sm sm:text-[15px] leading-relaxed">
+                  <p class="text-slate-100"><strong>Hi!</strong> I’m your AI assistant. Ask me anything.</p>
+                  <p class="text-slate-400">Try: “Suggest a study plan for Django”, “Write a portfolio outline”, “Explain JWT simply”.</p>
+                </div>
+              </div>
+              <div class="mt-1 text-[11px] text-slate-400">Assistant</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Composer -->
+        <div class="border-t border-white/10 p-3 sm:p-4">
+          <form id="chatForm" class="flex items-end gap-3">
+            <textarea id="input" rows="1" placeholder="Type your message…"
+              class="flex-1 resize-none rounded-2xl bg-white/10 border border-white/10 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 p-3 sm:p-4 text-slate-100"></textarea>
+            <button id="send" type="submit"
+              class="rounded-2xl px-4 py-3 bg-indigo-500 hover:bg-indigo-400 text-white font-medium shadow-lg shadow-indigo-500/25 disabled:opacity-50 disabled:cursor-not-allowed">
+              Send
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- tiny footer -->
+      <p class="text-center text-[11px] text-slate-500 mt-3">Built with Django · Groq LLaMA-3</p>
+    </main>
+  </div>
+
+  <script>
+    // --- helpers ---
+    const $ = s => document.querySelector(s);
+    const messagesEl = $("#messages");
+    const inputEl = $("#input");
+    const sendBtn = $("#send");
+    const form = $("#chatForm");
+    const clearBtn = $("#clearBtn");
+    const modeBtn = $("#modeBtn");
+    const STORAGE_KEY = "chat_history_groq_llama3";
+
+    function escapeHTML(str) {
+      return str.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+    function format(text) { return escapeHTML(text).replace(/\n/g, "<br>"); }
+    function scrollToBottom() { messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+    function addMessage(role, text, opts = {}) {
+      const isUser = role === "user";
+      const bubbleColor = isUser ? "bg-indigo-500/90 border-indigo-400/30" : "bg-white/10 border-white/10";
+      const name = isUser ? "You" : "Assistant";
+      const avatar = isUser ? "Y" : "A";
+      const align = isUser ? "justify-end" : "";
+      const order = isUser ? "flex-row-reverse" : "";
+      const textColor = isUser ? "text-white" : "text-slate-100";
+
+      const wrapper = document.createElement("div");
+      wrapper.className = `flex items-start gap-3 ${align} ${opts.id ? 'msg-'+opts.id : ''}`;
+
+      wrapper.innerHTML = `
+        <div class="h-9 w-9 rounded-full ${isUser ? 'bg-emerald-500/90' : 'bg-indigo-500/90'} grid place-items-center shrink-0 ${order ? 'order-2' : ''}">
+          <span class="font-semibold">${avatar}</span>
+        </div>
+        <div class="max-w-[85%] sm:max-w-[75%] ${order ? 'order-1' : ''}">
+          <div class="rounded-2xl ${isUser ? 'rounded-tr-none' : 'rounded-tl-none'} ${bubbleColor} border p-3 sm:p-4">
+            <div class="prose-msg ${textColor} text-sm sm:text-[15px] leading-relaxed">${format(text)}</div>
+          </div>
+          <div class="mt-1 text-[11px] text-slate-400">${name}
+            <button class="ml-2 text-[10px] px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 copy-btn">Copy</button>
+          </div>
+        </div>
+      `;
+      messagesEl.appendChild(wrapper);
+
+      // Copy handler
+      wrapper.querySelector(".copy-btn").onclick = () => {
+        navigator.clipboard.writeText(text);
+      };
+
+      scrollToBottom();
+      return wrapper;
+    }
+
+    function addTyping() {
+      const el = document.createElement("div");
+      el.className = "flex items-start gap-3";
+      el.innerHTML = `
+        <div class="h-9 w-9 rounded-full bg-indigo-500/90 grid place-items-center shrink-0">
+          <span class="font-semibold">A</span>
+        </div>
+        <div class="max-w-[85%] sm:max-w-[75%]">
+          <div class="rounded-2xl rounded-tl-none bg-white/10 border border-white/10 p-3 sm:p-4">
+            <div class="typing text-slate-300"><span>●</span> <span>●</span> <span>●</span></div>
+          </div>
+          <div class="mt-1 text-[11px] text-slate-400">Assistant</div>
+        </div>
+      `;
+      messagesEl.appendChild(el);
+      scrollToBottom();
+      return el;
+    }
+
+    // --- persistence ---
+    function loadHistory() {
+      try {
+        const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        data.forEach(m => addMessage(m.role, m.text));
+      } catch {}
+    }
+    function saveMessage(role, text) {
+      const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      data.push({ role, text });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+    function clearHistory() {
+      localStorage.removeItem(STORAGE_KEY);
+      messagesEl.innerHTML = "";
+      // add greeting again
+      addMessage("assistant",
+        "Hi! I’m your AI assistant. Ask me anything.\nTry: “Suggest a study plan for Django”, “Write a portfolio outline”, “Explain JWT simply”.");
+    }
+
+    // --- theme toggle ---
+    let dark = true;
+    function setTheme() {
+      document.documentElement.classList.toggle("dark", dark);
+      modeBtn.textContent = dark ? "Dark" : "Light";
+    }
+    modeBtn.onclick = () => { dark = !dark; setTheme(); };
+    setTheme();
+
+    // --- auto-resize textarea ---
+    function fitTextarea() {
+      inputEl.style.height = "auto";
+      inputEl.style.height = Math.min(220, inputEl.scrollHeight) + "px";
+    }
+    inputEl.addEventListener("input", fitTextarea);
+
+    // --- send flow ---
+    async function sendMessage(text) {
+      addMessage("user", text);
+      saveMessage("user", text);
+
+      const typingEl = addTyping();
+      sendBtn.disabled = true;
+      inputEl.value = ""; fitTextarea();
+
+      try {
+        const res = await fetch("/send_message", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text })
+        });
+        const data = await res.json();
+        typingEl.remove();
+
+        const reply = data.response || data.error || "No reply";
+        addMessage("assistant", reply);
+        saveMessage("assistant", reply);
+      } catch (e) {
+        typingEl.remove();
+        const err = "Network error. Check server console.";
+        addMessage("assistant", err);
+        saveMessage("assistant", err);
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
+
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      const text = inputEl.value.trim();
+      if (!text) return;
+      sendMessage(text);
+    });
+
+    inputEl.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        const text = inputEl.value.trim();
+        if (text) sendMessage(text);
+      }
+    });
+
+    clearBtn.onclick = () => { clearHistory(); };
+
+    // boot
+    loadHistory();
+    fitTextarea();
+    scrollToBottom();
+  </script>
+</body>
+</html>
